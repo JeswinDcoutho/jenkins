@@ -1,0 +1,32 @@
+pipeline{
+    agent any
+    stages{
+        stage('git'){
+            steps {
+                git url :'https://github.com/JeswinDcoutho/jenkins.git', branch :'master'
+            }
+        }
+        stage('build docker image'){
+            steps{
+                sh 'docker build -t jen-ng .'
+                withCredentials([usernamePassword(credentialsId: 'dockerhub',
+                passwordVariable: 'DOCKER_PASS',
+                usernameVariable: 'DOCKER_USER')]) {
+                    sh '''
+                    echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin
+                    docker tag jen-ng $DOCKER_USER/jen-ng:v1
+                    docker push $DOCKER_USER/jen-ng:v1
+                    '''
+                }
+            }
+        }
+        stage('docker container'){
+            steps{
+                sh '''
+                   docker rm -f jk-ng || true
+                   docker run -d -p 2233:80 --name jk-ng jen-ng
+                   '''
+            }
+        }
+    }
+}
